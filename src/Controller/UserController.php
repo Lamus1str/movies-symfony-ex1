@@ -2,10 +2,14 @@
 
 namespace App\Controller;
 
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+
+use App\Repository\UserRepository;
+use App\Entity\User;
 
 final class UserController extends AbstractController
 {
@@ -24,6 +28,7 @@ final class UserController extends AbstractController
 
     public function __construct()
     {
+        
         $this->users = [];
         $inputUsers = [
             ['Иван', "Алмазов", 19],
@@ -83,14 +88,14 @@ final class UserController extends AbstractController
         $this->updateLastNames();
     }
 
-    #[Route('/user', name: 'app_user')]
+    #[Route('/user_old', name: 'app_user')]
     public function index(Request $request): Response
     {
         $age = $request->query->get('age');
         $last_name = $request->query->get('last_name');
 
         if (empty($age) && empty($last_name)) {
-            return $this->render('user/index.html.twig', [
+            return $this->render('user/index_old.html.twig', [
                 'users' => $this->users,
                 'last_names' => $this->lastNames,
             ]);
@@ -106,10 +111,41 @@ final class UserController extends AbstractController
                     $result[] = $user;
                 }
             }
-            return $this->render('user/index.html.twig', [
+            return $this->render('user/index_old.html.twig', [
                 'users' => $result,
                 'last_names' => $this->lastNames,
             ]);
         }
+    }
+    
+    #[Route('/users', name: 'app_user_list')]
+    public function list(UserRepository $ur, EntityManagerInterface $em, Request $request): Response
+    {
+        $users = $ur->findAll();
+
+        return $this->render('user/list.html.twig', [
+            'users' => $users,
+        ]);
+    }
+
+    #[Route('/create_user', name: 'app_user_create', methods: ['POST'])]
+    public function create(EntityManagerInterface $em, Request $request) 
+    {
+        $user = new User();
+        $user->setLastName($request->request->get('last_name'));
+        $user->setFirstName($request->request->get('first_name'));
+        $user->setAge($request->request->get('age'));
+        $em->persist($user);
+        $em->flush();
+        
+        return $this->redirectToRoute('app_user_create_form');
+        
+        
+    }
+
+    #[Route('/create_user_form', name: 'app_user_create_form', methods: ['GET'])]
+    public function create_form(Request $request): Response 
+    {
+        return $this->render('user/create.html.twig');
     }
 }
