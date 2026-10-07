@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Controller;
+
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
+final class UserController extends AbstractController
+{
+    private array $users;
+    private array $lastNames;
+
+    private function updateLastNames(): void
+    {
+        $this->lastNames = [];
+        foreach ($this->users as $user) {
+            if (!in_array($user["last_name"], $this->lastNames)) {
+                $this->lastNames[] = $user["last_name"];
+            }
+        }
+    }
+
+    public function __construct()
+    {
+        $this->users = [];
+        $inputUsers = [
+            ['Иван', "Алмазов", 19],
+            ['Денис', "Смирнов", 18],
+            ['Антон', "Марышев", 18],
+            ["Александр", "Черных", 28],
+            ["Мария", "Долгих", 34],
+            ["Дмитрий", "Белых", 41],
+            ["Анна", "Красных", 23],
+            ["Сергей", "Седых", 37],
+            ["Елена", "Черных", 29],
+            ["Андрей", "Долгих", 45],
+            ["Ольга", "Белых", 31],
+            ["Максим", "Красных", 26],
+            ["Татьяна", "Седых", 38],
+            ["Иван", "Черных", 52],
+            ["Наталья", "Долгих", 27],
+            ["Артем", "Белых", 33],
+            ["Екатерина", "Красных", 24],
+            ["Николай", "Седых", 49],
+            ["Светлана", "Черных", 36],
+            ["Михаил", "Долгих", 42],
+            ["Ирина", "Белых", 30],
+            ["Алексей", "Красных", 55],
+            ["Юлия", "Седых", 22],
+            ["Роман", "Черных", 39],
+            ["Ксения", "Долгих", 28],
+            ["Павел", "Белых", 47],
+            ["Виктория", "Красных", 35],
+            ["Егор", "Седых", 21],
+            ["Алиса", "Черных", 32],
+            ["Владимир", "Долгих", 58],
+            ["Дарья", "Белых", 26],
+            ["Константин", "Красных", 44],
+            ["Полина", "Седых", 19],
+            ["Денис", "Черных", 40],
+            ["Маргарита", "Долгих", 33],
+            ["Антон", "Белых", 29],
+            ["Валерия", "Красных", 25],
+            ["Георгий", "Седых", 51],
+            ["София", "Черных", 20],
+            ["Владислав", "Долгих", 37],
+            ["Евгения", "Белых", 46],
+            ["Олег", "Красных", 53],
+            ["Вероника", "Седых", 31]
+        ];
+        $id = 1;
+        foreach ($inputUsers as $user) {
+            $this->users[] = [
+                'id' => $id,
+                'first_name' => $user[0],
+                'last_name' => $user[1],
+                'age' => $user[2]
+            ];
+            $id++;
+        }
+        $this->updateLastNames();
+    }
+
+    #[Route('/user', name: 'app_user')]
+    public function index(Request $request): Response
+    {
+        $age = $request->query->get('age');
+        $last_name = $request->query->get('last_name');
+
+        if (empty($age) && empty($last_name)) {
+            return $this->render('user/index.html.twig', [
+                'users' => $this->users,
+                'last_names' => $this->lastNames,
+            ]);
+        } else {
+            $result = [];
+            foreach ($this->users as $user) {
+                $isMatch = 
+                    (empty($age) || $age == $user['age'])
+                    &&
+                    (empty($last_name) || $last_name == $user['last_name']);
+
+                if ($isMatch) {
+                    $result[] = $user;
+                }
+            }
+            return $this->render('user/index.html.twig', [
+                'users' => $result,
+                'last_names' => $this->lastNames,
+            ]);
+        }
+    }
+}
