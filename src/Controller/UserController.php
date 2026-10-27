@@ -7,9 +7,11 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
-
 use App\Repository\UserRepository;
 use App\Entity\User;
+use App\Repository\DepartmentRepository;
+use App\Entity\Department;
+use Doctrine\ORM\Query\Expr\Join;
 
 final class UserController extends AbstractController
 {
@@ -28,7 +30,7 @@ final class UserController extends AbstractController
 
     public function __construct()
     {
-        
+
         $this->users = [];
         $inputUsers = [
             ['Иван', "Алмазов", 19],
@@ -102,7 +104,7 @@ final class UserController extends AbstractController
         } else {
             $result = [];
             foreach ($this->users as $user) {
-                $isMatch = 
+                $isMatch =
                     (empty($age) || $age == $user['age'])
                     &&
                     (empty($last_name) || $last_name == $user['last_name']);
@@ -117,35 +119,99 @@ final class UserController extends AbstractController
             ]);
         }
     }
-    
+
     #[Route('/users', name: 'app_user_list')]
     public function list(UserRepository $ur, EntityManagerInterface $em, Request $request): Response
     {
-        $users = $ur->findAll();
+        $qb = $ur->createQueryBuilder('u');
+        $prompt = "";
+        $department = "";
+
+        $page = $request->query->get('page', 1);
+        if ((int)$page <= 0) {
+            $page = 1;
+        }
+
+        if ($request->query->has("prompt")) {
+            $prompt = $request->query->get("prompt");
+        }
+        if ($request->query->has('department')) {
+            $department = $request->query->get('department');
+        }
+            //$qb->where('u.firstName LIKE :prompt')
+            //    ->orWhere('u.lastName LIKE :prompt')
+            //    ->setMaxResults(1)
+            //    ->setFirstResult($page - 1)
+            //    ->setParameter('prompt', '%' . $prompt . '%');
+
+        $qb->select('u', 'd')
+            ->join('u.department', 'd')
+            ->leftJoin('u.roles', 'r', Join::WITH)
+
+
+            ->where('u.firstName LIKE :prompt')
+            ->orWhere('u.lastName LIKE :prompt')
+            ->setParameter('prompt', '%' . $prompt . '%')
+
+            ->andWhere('d.name LIKE :department')
+            ->setParameter('department', '%' . $department . '%')
+
+            ->setMaxResults(1)
+            ->setFirstResult($page - 1);
+
+        $users = $qb->getQuery()->getResult();
 
         return $this->render('user/list.html.twig', [
             'users' => $users,
+            'prompt' => $prompt,
+            'department' => $department,
+            'page' => $page
         ]);
     }
 
+    #[Route('/delete_user', name: 'app_user_delete', methods: ['POST'])]
+    public function delete(EntityManagerInterface $em, UserRepository $ur, Request $request): Response
+    {
+        if ($request->request->has('user_id')) {
+            $user_id = $request->request->get('user_id');
+            $user = $ur->find($user_id);
+            $em->remove($user);
+            $em->flush();
+        }
+        $oldPrompt = $request->request->get('prompt', '');
+        $oldPage = $request->request->get('page', '');
+        $oldDepartment = $request->request->get('department', '');
+        return $this->redirect($this->generateUrl('app_user_list',parameters: [
+            'page' => $oldPage,
+            'prompt' => $oldPrompt,
+            'department' => $oldDepartment
+        ]));
+    }
+
     #[Route('/create_user', name: 'app_user_create', methods: ['POST'])]
-    public function create(EntityManagerInterface $em, Request $request) 
+    public function create(EntityManagerInterface $em, DepartmentRepository $dr, Request $request)
     {
         $user = new User();
         $user->setLastName($request->request->get('last_name'));
         $user->setFirstName($request->request->get('first_name'));
         $user->setAge($request->request->get('age'));
+        $department = $dr->find($request->request->get('department_id'));
+        $user->setDepartment($department);
         $em->persist($user);
         $em->flush();
-        
+
         return $this->redirectToRoute('app_user_create_form');
-        
-        
     }
 
     #[Route('/create_user_form', name: 'app_user_create_form', methods: ['GET'])]
-    public function create_form(Request $request): Response 
+    public function create_form(Request $request, DepartmentRepository $dr): Response
     {
-        return $this->render('user/create.html.twig');
+        $departments = $dr->findAll();
+        return $this->render(
+            'user/create.html.twig',
+            [
+                'departments' => $departments
+            ]
+        );
     }
 }
